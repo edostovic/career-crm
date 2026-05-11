@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  SAVED
+  APPLIED
+  PHONE_SCREEN
+  INTERVIEW
+  FINAL_ROUND
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  clerkId      String   @unique
+  email        String
+  name         String?
+  goals        Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  masterResume    MasterResume?
+  resumeVersions  ResumeVersion[]
+  jobApplications JobApplication[]
+  coverLetters    CoverLetter[]
+  contacts        Contact[]
+  interviewQs     InterviewQuestion[]
+  tasks           Task[]
+  documents       Document[]
+}
+
+model MasterResume {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parsedData Json?
+  rawText    String?
+  updatedAt  DateTime @updatedAt
+}
+
+model ResumeVersion {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  content   Json?
+  template  String   @default("minimal")
+  jobAppId  String?
+  createdAt DateTime @default(now())
+
+  jobApplication JobApplication? @relation(fields: [jobAppId], references: [id])
+}
+
+model JobApplication {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName   String
+  companyLogo   String?
+  roleTitle     String
+  jobDescription String?
+  sourceUrl     String?
+  status        JobStatus @default(SAVED)
+  appliedAt     DateTime?
+  salaryMin     Int?
+  salaryMax     Int?
+  location      String?
+  remote        Boolean   @default(false)
+  matchScore    Int?
+  notes         String?
+  deadline      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  statusHistory StatusHistory[]
+  coverLetters  CoverLetter[]
+  contacts      ApplicationContact[]
+  tasks         Task[]
+  documents     Document[]
+  resumeVersion ResumeVersion[]
+}
+
+model StatusHistory {
+  id         String   @id @default(cuid())
+  jobAppId   String
+  jobApp     JobApplication @relation(fields: [jobAppId], references: [id], onDelete: Cascade)
+  fromStatus JobStatus?
+  toStatus   JobStatus
+  changedAt  DateTime @default(now())
+  note       String?
+}
+
+model CoverLetter {
+  id        String   @id @default(cuid())
+  jobAppId  String?
+  jobApp    JobApplication? @relation(fields: [jobAppId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  tone      String   @default("professional")
+  createdAt DateTime @default(now())
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  title       String?
+  company     String?
+  linkedinUrl String?
+  email       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  interactions    ContactInteraction[]
+  applications    ApplicationContact[]
+}
+
+model ContactInteraction {
+  id          String   @id @default(cuid())
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type        String   @default("chat") // call, email, coffee, other
+  date        DateTime @default(now())
+  notes       String?
+  followUpAt  DateTime?
+}
+
+model ApplicationContact {
+  jobAppId  String
+  jobApp    JobApplication @relation(fields: [jobAppId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([jobAppId, contactId])
+}
+
+model InterviewQuestion {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobAppId  String?
+  question  String
+  category  String? // behavioral, technical, situational
+  starAnswer Json?  // Situation, Task, Action, Result
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  jobAppId  String?
+  jobApp    JobApplication? @relation(fields: [jobAppId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  dueDate   DateTime?
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobAppId  String?
+  jobApp    JobApplication? @relation(fields: [jobAppId], references: [id])
+  name      String
+  type      String   // resume, cover_letter, transcript, cert, other
+  fileUrl   String?
+  createdAt DateTime @default(now())
+}
